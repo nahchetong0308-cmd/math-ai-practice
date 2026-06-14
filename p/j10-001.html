@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>一元一次方程式｜线上练习卷</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Microsoft YaHei",Arial,sans-serif;background:#f3f7fb;color:#111}
+    .wrap{max-width:720px;margin:0 auto;padding:16px}
+    .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.08);margin-bottom:14px}
+    h1{font-size:24px;margin:8px 0;text-align:center}
+    .sub{text-align:center;color:#555;margin-bottom:12px}
+    label{display:block;margin:10px 0 6px;font-weight:700}
+    input,select{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+    button{width:100%;padding:14px;border:0;border-radius:12px;background:#1565c0;color:#fff;font-size:17px;font-weight:700;margin-top:14px;cursor:pointer}
+    button:disabled{background:#999;cursor:not-allowed}
+    .q{font-size:20px;font-weight:800;margin:12px 0}
+    .option{display:block;width:100%;text-align:left;background:#eef5ff;color:#111;border:1px solid #b7d4f5;margin:10px 0;font-weight:600}
+    .option.selected{background:#bbdefb;border-color:#1565c0}
+    .option.correct{background:#d7f5df;border-color:#2e7d32}
+    .option.wrong{background:#ffd9d9;border-color:#c62828}
+    .explain{margin-top:14px;padding:12px;border-radius:12px;background:#fff8e1;border:1px solid #ffe082;line-height:1.6}
+    .hidden{display:none}
+    .result{font-size:20px;font-weight:800}
+    .small{color:#666;font-size:14px;line-height:1.5}
+    .ok{color:#2e7d32;font-weight:800}
+    .warn{color:#c62828;font-weight:800}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="home">
+    <h1>一元一次方程式｜线上练习卷</h1>
+    <div class="sub">初一A班｜选择题｜共3题｜即时解析</div>
+
+    <label>班级</label>
+    <select id="className">
+      <option value="初一A班">初一A班</option>
+    </select>
+
+    <label>学号</label>
+    <input id="studentNo" inputmode="numeric" placeholder="请输入学号">
+
+    <label>姓名</label>
+    <input id="studentName" placeholder="请输入姓名">
+
+    <label>座号（可选）</label>
+    <input id="seatNo" inputmode="numeric" placeholder="可不填">
+
+    <button onclick="startPractice()">开始练习</button>
+    <p class="small">每题作答后会立即显示解析，最后会提交学习数据给老师。</p>
+  </div>
+
+  <div class="card hidden" id="practice">
+    <div class="small" id="progress"></div>
+    <div class="q" id="questionText"></div>
+    <div id="options"></div>
+    <div id="explanationBox" class="explain hidden"></div>
+    <button id="nextBtn" onclick="nextQuestion()" disabled>下一题</button>
+  </div>
+
+  <div class="card hidden" id="result">
+    <h1>练习完成</h1>
+    <div class="small" id="studentInfo"></div>
+    <p class="result" id="scoreText"></p>
+    <div id="summaryBox" class="explain"></div>
+    <p id="submitStatus">正在提交学习数据...</p>
+    <p class="small">若提交失败，请截图此页给老师。</p>
+  </div>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxftIDXQRZcwvFSznSsMA60JBeiEzlmGfmPzvJdS_Np6d7_QcsfBOQ500tZTKQU-YG1/exec";
+
+const quizMeta = {
+  quiz_id: "2026-S1-C01-Q001",
+  academic_year: "2026",
+  semester: "上学期",
+  class_id: "2026-S1-C01",
+  class_name: "初一A班",
+  chapter_name: "一元一次方程式",
+  quiz_name: "线上练习卷"
+};
+
+const questions = [
+  {
+    id:"Q1",
+    text:"下列哪一个是一元一次方程式？",
+    options:{A:"3x + 5 = 14",B:"x² + 2x = 8",C:"x + y = 6",D:"3x - 2"},
+    answer:"A",
+    knowledge:"定义判断",
+    explanation:"一元一次方程式必须同时满足三个条件：有等号、只含一个未知数、未知数最高次数是1。A 符合；B 有 x²，不是一次；C 有 x 和 y 两个未知数；D 没有等号。"
+  },
+  {
+    id:"Q2",
+    text:"解方程 3x + 5 = 14，x 的值是？",
+    options:{A:"2",B:"3",C:"4",D:"5"},
+    answer:"B",
+    knowledge:"移项",
+    explanation:"3x + 5 = 14，先把 +5 移到右边变成 -5，所以 3x = 14 - 5 = 9，再两边除以 3，得到 x = 3。"
+  },
+  {
+    id:"Q3",
+    text:"解方程 2(x + 3) = 14，x 的值是？",
+    options:{A:"4",B:"5",C:"6",D:"7"},
+    answer:"A",
+    knowledge:"去括号",
+    explanation:"2(x + 3) = 14，先去括号得到 2x + 6 = 14。移项得 2x = 8，所以 x = 4。"
+  }
+];
+
+let current = 0;
+let answers = {};
+let correctMap = {};
+let startTime = 0;
+let selected = "";
+
+function $(id){return document.getElementById(id)}
+
+function startPractice(){
+  const studentNo = $("studentNo").value.trim();
+  const studentName = $("studentName").value.trim();
+  if(!studentNo || !studentName){alert("请填写学号和姓名");return}
+  if(!/^\d+$/.test(studentNo)){alert("学号请只填写数字");return}
+  startTime = Date.now();
+  $("home").classList.add("hidden");
+  $("practice").classList.remove("hidden");
+  renderQuestion();
+}
+
+function renderQuestion(){
+  selected = "";
+  $("nextBtn").disabled = true;
+  $("explanationBox").classList.add("hidden");
+  $("explanationBox").innerHTML = "";
+
+  const q = questions[current];
+  $("progress").textContent = `第 ${current + 1} / ${questions.length} 题`;
+  $("questionText").textContent = q.text;
+
+  const box = $("options");
+  box.innerHTML = "";
+  ["A","B","C","D"].forEach(letter=>{
+    const btn = document.createElement("button");
+    btn.className = "option";
+    btn.textContent = `${letter}. ${q.options[letter]}`;
+    btn.onclick = ()=>{
+      if(selected) return;
+      selected = letter;
+      const isCorrect = selected === q.answer;
+      answers[q.id] = selected;
+      correctMap[q.id] = isCorrect;
+
+      document.querySelectorAll(".option").forEach(b=>b.disabled = true);
+      btn.classList.add("selected");
+      btn.classList.add(isCorrect ? "correct" : "wrong");
+      document.querySelectorAll(".option").forEach(b=>{
+        if(b.textContent.startsWith(q.answer + ".")) b.classList.add("correct");
+      });
+
+      $("explanationBox").innerHTML =
+        `<strong>${isCorrect ? "答对了" : "答错了"}</strong><br>` +
+        `正确答案：${q.answer}<br>` +
+        `解析：${q.explanation}`;
+      $("explanationBox").classList.remove("hidden");
+      $("nextBtn").disabled = false;
+    };
+    box.appendChild(btn);
+  });
+  $("nextBtn").textContent = current === questions.length - 1 ? "完成并提交" : "下一题";
+}
+
+function nextQuestion(){
+  if(current < questions.length - 1){
+    current++;
+    renderQuestion();
+  }else{
+    finishPractice();
+  }
+}
+
+function finishPractice(){
+  $("practice").classList.add("hidden");
+  $("result").classList.remove("hidden");
+  const finishedAt = new Date();
+  $("studentInfo").innerHTML =
+    `班级：${$("className").value}｜学号：${$("studentNo").value.trim()}｜姓名：${$("studentName").value.trim()}<br>` +
+    `完成时间：${formatDateTime(finishedAt)}`;
+  const correctCount = Object.values(correctMap).filter(Boolean).length;
+  const score = Math.round(correctCount / questions.length * 100);
+  const accuracy = `${score}%`;
+  const timeUsed = Math.round((Date.now() - startTime) / 1000);
+  $("scoreText").textContent = `得分：${score}｜正确率：${accuracy}`;
+
+  const wrongIds = [];
+  const weakTags = [];
+  const wrongItems = [];
+  questions.forEach(q=>{
+    if(!correctMap[q.id]){
+      wrongIds.push(q.id);
+      weakTags.push(q.knowledge);
+      wrongItems.push(`${q.id}：${q.knowledge}`);
+    }
+  });
+
+  renderSummary(score, correctCount, wrongItems, [...new Set(weakTags)]);
+
+  submitResult({
+    ...quizMeta,
+    class_name: $("className").value,
+    student_no: $("studentNo").value.trim(),
+    student_name: $("studentName").value.trim(),
+    seat_no: $("seatNo").value.trim(),
+    score,
+    accuracy,
+    total_questions: questions.length,
+    time_used: timeUsed,
+    answers_json: answers,
+    correct_json: correctMap,
+    wrong_question_ids: wrongIds,
+    weak_knowledge_tags: [...new Set(weakTags)],
+    abnormal_flag: "none"
+  });
+}
+
+function renderSummary(score, correctCount, wrongItems, weakTags){
+  let level = "";
+  let advice = "";
+  if(score === 100){
+    level = "表现很好";
+    advice = "你已经掌握这组基础题。下一步可以挑战含括号或应用题。";
+  }else if(score >= 70){
+    level = "基本掌握";
+    advice = "你已经有基础，但还要把错题的步骤补稳。建议重做错题一次。";
+  }else{
+    level = "需要巩固";
+    advice = "先不要急着做难题。建议回到定义、移项和去括号的基本步骤。";
+  }
+
+  const weakText = weakTags.length ? weakTags.join("、") : "暂无明显薄弱点";
+  const wrongText = wrongItems.length ? wrongItems.join("；") : "没有错题";
+
+  $("summaryBox").innerHTML =
+    `<strong>学习总结：${level}</strong><br>` +
+    `本次做对 ${correctCount} / ${questions.length} 题。<br>` +
+    `薄弱知识点：${weakText}。<br>` +
+    `错题记录：${wrongText}。<br>` +
+    `下一步建议：${advice}`;
+}
+
+function formatDateTime(date){
+  const pad = n => String(n).padStart(2,"0");
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+async function submitResult(payload){
+  try{
+    await fetch(APPS_SCRIPT_URL,{
+      method:"POST",
+      mode:"no-cors",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload)
+    });
+    $("submitStatus").innerHTML = '<span class="ok">已提交。</span>老师稍后可查看学习数据。';
+  }catch(err){
+    $("submitStatus").innerHTML = '<span class="warn">提交失败。</span>请截图成绩给老师。';
+  }
+}
+</script>
+</body>
+</html>
